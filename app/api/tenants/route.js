@@ -1,6 +1,7 @@
 // app/api/tenants/route.js
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { getSessionUser, unauthorized, forbidden } from '@/lib/auth/guards'
 export const runtime = 'nodejs'
 
 function supaAdmin() {
@@ -28,12 +29,24 @@ export async function GET(req) {
 }
 
 // POST /api/tenants  → crear tenant después del signUp
+//
+// Exige sesión: el tenant se crea para el usuario de la sesión. Funciona
+// porque Supabase confirma el email automáticamente (mailer_autoconfirm) y
+// signUp deja la sesión en cookies. Si se activa la confirmación por email,
+// el registro tendrá que crear el tenant después de confirmar.
 export async function POST(req) {
   try {
-    const body = await req.json().catch(() => null)
-    const { user_id, subdomain, org_name, display_name } = body || {}
+    const user = await getSessionUser()
+    if (!user) return unauthorized()
 
-    if (!user_id || !subdomain || !org_name) {
+    const body = await req.json().catch(() => null)
+    const { subdomain, org_name, display_name } = body || {}
+    const user_id = user.id
+
+    // El cliente todavía manda user_id: si no es el de la sesión, se rechaza.
+    if (body?.user_id && body.user_id !== user_id) return forbidden()
+
+    if (!subdomain || !org_name) {
       return NextResponse.json({ error: 'Faltan campos requeridos' }, { status: 400 })
     }
     if (!isValidSubdomain(subdomain)) {
@@ -41,6 +54,13 @@ export async function POST(req) {
     }
 
     const supabase = supaAdmin()
+
+    // Un tenant por cuenta.
+    const { data: owned } = await supabase
+      .from('tenants').select('id').eq('owner_id', user_id).limit(1)
+    if (owned?.length) {
+      return NextResponse.json({ error: 'Esta cuenta ya tiene un sitio' }, { status: 409 })
+    }
 
     // Verificar que el subdominio no esté tomado (doble check server-side)
     const { data: existing } = await supabase
