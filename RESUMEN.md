@@ -46,22 +46,13 @@ Para cómo funciona cada cosa, ver [DOCUMENTACION.md](DOCUMENTACION.md).
 
 ### Seguridad — lo primero
 
-**Desplegar la rama `fix/seguridad-next-14.2.35`.** Producción corre
-`next@14.2.3`, que tiene un bypass de middleware explotable (CVE-2025-29927,
-GHSA-f82v-jwr5-mffw, crítico): con la cabecera
-`x-middleware-subrequest: middleware:middleware:middleware:middleware:middleware`
-el middleware no corre y `/u/<tenant-ajeno>/dashboard` sin sesión responde 200.
-No filtra datos, porque el dashboard se alimenta de RLS y de `/api/guests`, que
-verifica la sesión por su cuenta. La rama lo corrige:
-
-- `next@14.2.35`, el último de la rama 14. Verificado en el build de
-  producción local: el bypass ya redirige a `/login` en todas sus variantes.
-- Fuera `mongodb`, `axios`, `uuid` y `zod`, que no se importaban.
-- Avisos de 5 críticos y 28 altos a 3 y 9. Los críticos que quedan no aplican:
-  dos son del optimizador de imágenes, que está apagado (`/_next/image` responde
-  404), y el otro es de servidores Windows. De los altos, el único que aplica es
-  la familia de DoS en Server Components, que sólo se cierra en Next 15.5. Esa
-  migración es grande: después del 15 de enero.
+**Next.js en la rama 14.** Desde el 18 de diciembre de 2026, producción corre
+`next@14.2.35`: el bypass de middleware (CVE-2025-29927) está cerrado y
+verificado en producción. Quedan 3 avisos críticos y 9 altos. Los críticos no
+aplican: dos son del optimizador de imágenes, que está apagado, y el otro es de
+servidores Windows. De los altos sólo aplica la familia de DoS en Server
+Components, que se cierra con Next 15.5. Esa migración es grande: después del 15
+de enero.
 
 **Datos bancarios.** Las siete parejas que capturaron cuenta tienen
 `show_bank = true`: la mostraron en su invitación a propósito. Lo que sí pasa es
@@ -70,16 +61,14 @@ los eventos de una sola petición a la API REST de Supabase, sin pasar por la
 app. Si una pareja apaga `show_bank`, su cuenta sigue siendo pública. Hoy no hay
 ninguna en ese caso.
 
-Tres endpoints usan la llave de servicio, que ignora RLS, sin verificar sesión:
+Queda un endpoint con la llave de servicio, que ignora RLS, sin verificar nada:
+`GET /api/events/<slug>`, que da el evento completo a quien tenga el slug, y los
+slugs son adivinables (`boda-2`, `nuestra-boda`). Los demás ya están cerrados:
 
-| Endpoint | Qué expone |
-| --- | --- |
-| `GET /api/events/<slug>` | El evento completo a quien tenga el slug. Los slugs son adivinables: `boda-2`, `nuestra-boda` |
-| `POST /api/rsvp` | Confirma por cualquier `guest_id` que exista, sin el token. Los `guest_id` vienen en la respuesta de `/api/invite` |
-| `POST /api/tenants` | Crea un tenant con el `user_id` que venga en el cuerpo |
-
-`/api/guests` ya quedó cerrado: exige sesión y propiedad del evento en sus
-cuatro métodos, vía `lib/auth/guards.js`. Ese es el patrón a repetir.
+- `/api/guests` exige sesión y propiedad del evento (`lib/auth/guards.js`).
+- `POST /api/rsvp` exige el token de la invitación; `guest_id` ya no basta.
+- `POST /api/tenants` exige sesión y crea el tenant para ese usuario, uno por
+  cuenta.
 
 Además, `next.config.js` abre CORS a `*` y `X-Frame-Options: ALLOWALL` cuando no
 hay `CORS_ORIGINS`, así que la app se puede embeber en cualquier iframe.
@@ -101,6 +90,9 @@ hay `CORS_ORIGINS`, así que la app se puede embeber en cualquier iframe.
 - `events` tiene los pares `bank_account_holder`/`bank_holder` y
   `template_id`/`template`; sólo uno de cada se usa
 - `test_result.md` y `tests/` son andamiaje de la plantilla original
+- `app/auth/reset-password/page.js` es copia exacta del registro: restablecer
+  la contraseña no funciona
+- `ButtonNoAsistir.jsx` (Clásica) no se usa y manda el `guest_id` viejo
 - La página de hojas de QR tiene un error de hidratación en consola, cosmético
 
 ### Funcionalidad

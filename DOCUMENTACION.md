@@ -123,10 +123,10 @@ app/
     events/[slug]/route.js   GET evento público por slug
     guests/route.js          CRUD de invitados (privado)
     invite/route.js          GET invitación por token (público)
-    rsvp/route.js            GET/POST confirmación (público)
+    rsvp/route.js            GET/POST confirmación (público, con token)
     tenants/route.js         disponibilidad de subdominio + alta de tenant
   auth/callback/             verificación de email tras el registro
-  auth/reset-password/       recuperación de contraseña
+  auth/reset-password/       debería recuperar la contraseña; hoy es copia de register/
   login/  register/          entrada y alta de anfitriones
   dashboard/page.js          dashboard real (orquestador)
   u/[tenant]/
@@ -320,21 +320,24 @@ Exporta además `getSessionUser()`, `userOwnsOrg()` y los helpers
 | `PATCH /api/guests` | **Dueño del invitado** | Edita nombre, email, teléfono, pases, mesa |
 | `DELETE /api/guests?id=` | **Dueño del invitado** | Borra el RSVP y luego el invitado |
 | `GET /api/invite?token=` | Público *con token* | Invitación completa: `{ guest, event, rsvp }` |
-| `GET /api/rsvp?guest_id=` | Público | RSVP de un invitado |
-| `POST /api/rsvp` | Público | Upsert de `{ guest_id, attending, party_size }` |
+| `GET /api/rsvp?token=` | Público *con token* | RSVP de un invitado |
+| `POST /api/rsvp` | Público *con token* | Upsert de `{ token, attending, party_size }`; acota `party_size` a `max_guests` |
 | `GET /api/events/<slug>` | Público | Evento por slug |
 | `GET /api/tenants?subdomain=` | Público | ¿Está libre el subdominio? |
-| `POST /api/tenants` | Público | Crea org + miembro + tenant (RPC `create_tenant`) |
+| `POST /api/tenants` | **Sesión** | Crea org + miembro + tenant para el usuario de la sesión (RPC `create_tenant`); uno por cuenta |
 
 Notas:
 
 - Todos corren en `runtime = "nodejs"` y responden errores como `{ error: "..." }`.
-- `/api/guests` es el único con guardias. Los demás usan la llave de servicio
-  **sin verificar sesión** — los públicos a propósito (el token o el slug *es* la
-  credencial), pero ver [§17](#17-estado-del-repositorio-y-deuda-técnica).
+- `/api/guests` y `POST /api/tenants` exigen sesión. `invite` y `rsvp` son
+  públicos a propósito: el token *es* la credencial del invitado. `guest_id` ya
+  no basta para confirmar, porque viaja en la respuesta de `/api/invite` y no es
+  secreto. `GET /api/events/<slug>` sigue abierto: ver
+  [§17](#17-estado-del-repositorio-y-deuda-técnica).
 - `/api/invite` responde con `Cache-Control: no-store`.
-- `POST /api/rsvp` acepta cualquier `guest_id` que exista: quien conozca el UUID
-  de un invitado puede confirmar por él.
+- `POST /api/tenants` depende de que Supabase confirme el email solo
+  (`mailer_autoconfirm`): así `signUp` deja la sesión en cookies. Si se activa la
+  confirmación por email, el registro dejará de crear el tenant.
 
 ---
 
@@ -367,7 +370,8 @@ plantilla, imágenes, fecha límite de RSVP y la personalización de textos/fuen
 2. Pide `GET /api/invite?token=` y recibe `{ guest, event, rsvp }`.
 3. `getTemplate(event.template)` elige el componente de plantilla y lo renderiza
    con el contrato `({ event, guest, rsvp })`.
-4. Al confirmar, `POST /api/rsvp` hace upsert; el dashboard lo ve en el acto.
+4. Al confirmar, la plantilla manda `POST /api/rsvp` con `guest.token`; la API
+   resuelve el invitado por token y hace upsert. El dashboard lo ve en el acto.
 
 ### Estadísticas
 
@@ -526,17 +530,14 @@ nombre de la bandera con grep y elimina los bloques que la usan.
 
 ## 17. Estado del repositorio y deuda técnica
 
-### Pendiente de desplegar
+### Despliegue
 
-La rama `fix/seguridad-next-14.2.35` todavía no está en `main` ni en producción.
-Contiene la verificación de sesión y propiedad de `/api/guests`
-([§8](#8-autenticación-y-autorización)), la actualización a `next@14.2.35` y
-esta documentación.
+Los proyectos de Vercel `link-the-date-v1` (`link-the-date-v1.vercel.app`) y
+`andy_y_emi` (`andy-y-emilio.vercel.app`) salen del mismo repo y se despliegan
+solos con cada push a `main`. Cada rama genera un preview protegido con Vercel
+Authentication.
 
 ### Endpoints con llave de servicio sin verificación
-
-Sólo `/api/guests` tiene guardias. Los demás usan la service role sin
-comprobar sesión:
 
 - **`GET /api/events/<slug>`** — devuelve el evento completo a quien tenga el
   slug. Los slugs son adivinables (`boda-2`, `nuestra-boda`). Los datos
@@ -545,10 +546,6 @@ comprobar sesión:
   se exponen igual con `show_bank = false`. Y no hace falta este endpoint: la
   política `USING (true)` de `events` deja a la llave anónima listar todos los
   eventos directamente contra la API REST de Supabase.
-- **`POST /api/rsvp`** — confirma por cualquier `guest_id` que exista, sin el
-  token. Los `guest_id` se filtran en la respuesta de `/api/invite`.
-- **`POST /api/tenants`** — cualquiera puede crear un tenant con el `user_id`
-  que mande en el cuerpo.
 
 Y por el lado de RLS: **`tenants`** es legible completa con la llave anónima,
 `owner_id` y `org_id` incluidos, al contrario de lo que recomienda
@@ -556,14 +553,15 @@ Y por el lado de RLS: **`tenants`** es legible completa con la llave anónima,
 
 ### Dependencias vulnerables (revisado el 18 de diciembre de 2026)
 
-Producción corría `next@14.2.3`, con 5 avisos críticos y 28 altos. El que
+Hasta el 18 de diciembre de 2026, producción corría `next@14.2.3`, con 5 avisos
+críticos y 28 altos. El que
 aplicaba de lleno era el bypass de middleware (CVE-2025-29927): con
 `x-middleware-subrequest: middleware:middleware:middleware:middleware:middleware`
 el middleware no corría y `/u/<tenant>/dashboard` sin sesión respondía 200. No
 filtraba datos, porque el dashboard se alimenta de RLS y de `/api/guests`, que
 verifica la sesión por su cuenta.
 
-La rama `fix/seguridad-next-14.2.35` sube a `next@14.2.35` y quita `mongodb`,
+Ese día se subió a `next@14.2.35` y quita `mongodb`,
 `axios`, `uuid` y `zod`, que no se importaban. Queda en 3 críticos y 9 altos,
 casi ninguno aplicable:
 
@@ -578,6 +576,14 @@ casi ninguno aplicable:
 Los DoS sólo se cierran en Next 15.5. Esa migración es grande —React 19,
 `params` y `cookies` asíncronos— y conviene hacerla cuando no haya bodas
 encima.
+
+### Restablecer contraseña
+
+[`app/auth/reset-password/page.js`](app/auth/reset-password/page.js) es una
+copia exacta de [`app/register/page.js`](app/register/page.js): quien entra a
+restablecer su contraseña ve el formulario de registro. Además, la pantalla de
+éxito del registro dice «¡Revisa tu email!», cuando con `mailer_autoconfirm` no
+se manda ningún correo.
 
 ### Página legado `/guests`
 
