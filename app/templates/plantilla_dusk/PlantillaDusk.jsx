@@ -186,14 +186,14 @@ export function PlantillaDusk({ event, guest, rsvp }) {
   const { days, hrs, mins, secs } = useCountdown(eventISO);
 
   async function confirmYes() {
-    if (!guest?.id) { setRsvpMsg("Guest not found."); return; }
+    if (!guest?.token) { setRsvpMsg("Guest not found."); return; }
     const size = Math.max(1, Math.min(maxGuests, Number(partySize) || 1));
     try {
       setBusyYes(true); setRsvpMsg("");
       const res = await fetch("/api/rsvp", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ guest_id: guest.id, attending: true, party_size: size }),
+        body: JSON.stringify({ token: guest.token, attending: true, party_size: size }),
       });
       const text = await res.text();
       let json = null; try { json = text ? JSON.parse(text) : null; } catch {}
@@ -205,12 +205,12 @@ export function PlantillaDusk({ event, guest, rsvp }) {
   }
 
   async function declineRSVP() {
-    if (!guest?.id) { setRsvpMsg("Guest not found."); return; }
+    if (!guest?.token) { setRsvpMsg("Guest not found."); return; }
     try {
       const res = await fetch("/api/rsvp", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ guest_id: guest.id, attending: false }),
+        body: JSON.stringify({ token: guest.token, attending: false }),
       });
       if (!res.ok) { setRsvpMsg(`Could not register (status ${res.status})`); return; }
       setDeclined(true); setYesConfirmed(false);

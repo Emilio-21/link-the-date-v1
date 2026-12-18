@@ -104,14 +104,14 @@ export function Plantilla({ event, guest, rsvp }) {
   const passOptions = useMemo(() => Array.from({ length: maxGuests }, (_, i) => i + 1), [maxGuests]);
 
   async function submitRSVP(att) {
-    if (!guest?.id) { setRsvpMsg("No se encontró el invitado."); return; }
+    if (!guest?.token) { setRsvpMsg("No se encontró el invitado."); return; }
     const size = att ? Math.max(1, Math.min(maxGuests, Number(partySize) || 1)) : 0;
     try {
       setBusy(true); setRsvpMsg("");
       const res = await fetch("/api/rsvp", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ guest_id: guest.id, attending: att, party_size: size }),
+        body: JSON.stringify({ token: guest.token, attending: att, party_size: size }),
       });
       const txt = await res.text();
       let json = null; try { json = txt ? JSON.parse(txt) : null; } catch {}

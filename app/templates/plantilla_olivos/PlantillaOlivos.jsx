@@ -401,8 +401,8 @@ export function PlantillaOlivos({ event, guest, rsvp }) {
   const [copied, setCopied] = useState(false);
 
   async function submitRSVP() {
-    if (attending === null || !guest?.id) {
-      if (!guest?.id) setErrMsg("No se encontró el invitado.");
+    if (attending === null || !guest?.token) {
+      if (!guest?.token) setErrMsg("No se encontró el invitado.");
       return;
     }
     try {
@@ -411,7 +411,7 @@ export function PlantillaOlivos({ event, guest, rsvp }) {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          guest_id: guest.id,
+          token: guest.token,
           attending,
           party_size: attending ? Math.max(1, Math.min(maxGuests, Number(partySize) || 1)) : 0,
         }),
