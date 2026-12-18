@@ -1,6 +1,7 @@
 // app/api/guests/route.js
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { requireEventOwner, requireGuestOwner } from "@/lib/auth/guards";
 export const runtime = "nodejs";
 
 function supaAdmin() {
@@ -44,6 +45,11 @@ export async function GET(req) {
     }
 
     const supabase = supaAdmin();
+
+    // Sesión + propiedad del evento antes de tocar datos (el token de cada
+    // invitado va en la respuesta y es el secreto de su invitación).
+    const guard = await requireEventOwner(supabase, event_id);
+    if (guard.error) return guard.error;
 
     const { data, error } = await supabase
       .from("guests")
@@ -126,6 +132,9 @@ export async function POST(req) {
 
     const supabase = supaAdmin();
 
+    const guard = await requireEventOwner(supabase, event_id);
+    if (guard.error) return guard.error;
+
     const { data, error } = await supabase
       .from("guests")
       .insert({
@@ -163,6 +172,12 @@ export async function PATCH(req) {
       return NextResponse.json({ error: "Falta id" }, { status: 400 });
     }
 
+    const supabase = supaAdmin();
+
+    // El invitado se resuelve a su evento y de ahí a la organización.
+    const guard = await requireGuestOwner(supabase, id);
+    if (guard.error) return guard.error;
+
     const updates = {};
     if (body.name != null) updates.name = String(body.name).trim();
     if ("email" in body) updates.email = (body.email || "").trim() || null;
@@ -174,7 +189,6 @@ export async function PATCH(req) {
       return NextResponse.json({ error: "Nada que actualizar" }, { status: 400 });
     }
 
-    const supabase = supaAdmin();
     const { data, error } = await supabase
       .from("guests")
       .update(updates)
@@ -205,6 +219,9 @@ export async function DELETE(req) {
     }
 
     const supabase = supaAdmin();
+
+    const guard = await requireGuestOwner(supabase, id);
+    if (guard.error) return guard.error;
 
     // Borra primero el RSVP asociado (si existe) para evitar FK constraint
     await supabase.from("rsvps").delete().eq("guest_id", id);
