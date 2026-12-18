@@ -1,3 +1,16 @@
+> **Archivo heredado — no refleja este proyecto.**
+>
+> Es andamiaje de la plantilla original con la que se arrancó el repositorio: el
+> protocolo de agentes de testing que describe abajo no se usa, y el contenido
+> de ejemplo no corresponde a Link The Date. Hoy el proyecto **no tiene tests
+> automatizados** (`tests/` sólo contiene un `__init__.py` vacío).
+>
+> Para el estado real del proyecto: [RESUMEN.md](RESUMEN.md).
+> Para la documentación técnica: [DOCUMENTACION.md](DOCUMENTACION.md).
+>
+> Se conserva íntegro porque su cabecera pide no editarla; puede borrarse junto
+> con `tests/` cuando se limpie el repositorio.
+
 #====================================================================================================
 # START - Testing Protocol - DO NOT EDIT OR REMOVE THIS SECTION
 #====================================================================================================

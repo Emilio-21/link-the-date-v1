@@ -1,175 +1,132 @@
-# 📋 GUÍA DE CONFIGURACIÓN - Link The Date
+# Puesta en marcha
 
-## ✅ PASOS COMPLETADOS
+De cero a una instalación funcionando. Si ya tienes el proyecto corriendo y sólo
+quieres entender el código, ve a [DOCUMENTACION.md](DOCUMENTACION.md).
 
-1. ✅ Instalación de dependencias Supabase
-2. ✅ Configuración de variables de entorno
-3. ✅ Creación de toda la estructura de la aplicación
-4. ✅ Implementación de autenticación con magic link
-5. ✅ Dashboard privado funcional
-6. ✅ Página pública de eventos
-7. ✅ API routes completas
+El orden importa: cada paso depende del anterior.
 
 ---
 
-## 🚨 PASOS QUE DEBES HACER TÚ
+## Paso 1 — Proyecto de Supabase
 
-### PASO 1: Configurar Base de Datos en Supabase (5 minutos)
-
-1. **Abre tu proyecto en Supabase:**
-   ```
-   https://supabase.com/dashboard
-   ```
-
-2. **Ve al SQL Editor:**
-   - Menú lateral → SQL Editor
-   - Clic en "+ New query"
-
-3. **Copia el SQL:**
-   - Abre el archivo `/app/SQL_SETUP.md`
-   - Copia todo el código SQL (líneas 13-144)
-
-4. **Pega y ejecuta:**
-   - Pega el SQL en el editor
-   - Clic en "Run" o presiona Ctrl+Enter
-   - Deberías ver "Success. No rows returned"
-
-5. **Verifica:**
-   - Ve a "Table Editor" en el menú lateral
-   - Deberías ver 3 tablas:
-     * organizations
-     * organization_members
-     * events
+1. Crea un proyecto en [supabase.com/dashboard](https://supabase.com/dashboard).
+2. Ve a **Project Settings → API** y copia tres valores:
+   - **Project URL**
+   - **anon public** key
+   - **service_role** key (secreta)
 
 ---
 
-### PASO 2: Configurar URLs de Autenticación (3 minutos)
+## Paso 2 — Esquema de la base de datos
 
-1. **Ve a Authentication Settings:**
-   - En tu proyecto Supabase
-   - Menú lateral → Authentication → URL Configuration
+En **SQL Editor**, corre en este orden:
 
-2. **Configura Site URL:**
-   ```
-   https://date-invite-3.preview.emergentagent.com
-   ```
+1. Todo el SQL de **[SQL_SETUP.md](SQL_SETUP.md)** — crea las seis tablas, las
+   políticas RLS, los índices y la función `create_tenant`.
+2. **[SQL_TEMPLATES.md](SQL_TEMPLATES.md)** — columna `template`.
+3. **[SQL_IMAGES.md](SQL_IMAGES.md)** — columnas de imágenes, bucket y políticas
+   de Storage.
+4. Los archivos de **[db/](db)**, por fecha:
+   - `2026-06-25_add_customization.sql`
+   - `2026-06-29_add_bank_holder.sql`
 
-3. **Agrega Redirect URLs (una por línea):**
-   ```
-   https://date-invite-3.preview.emergentagent.com/auth/callback
-   http://localhost:3000/auth/callback
-   ```
+Todos los scripts usan `IF NOT EXISTS` o `CREATE OR REPLACE`: se pueden correr
+dos veces sin romper nada.
 
-4. **Guarda:**
-   - Clic en "Save" en la parte inferior
-
----
-
-## ✅ DESPUÉS DE COMPLETAR LOS PASOS
-
-### Prueba la aplicación:
-
-1. **Accede a tu aplicación:**
-   ```
-   https://date-invite-3.preview.emergentagent.com
-   ```
-
-2. **Flujo de prueba:**
-   - Te redirigirá a `/login`
-   - Ingresa tu email
-   - Revisa tu bandeja de entrada
-   - Haz clic en el magic link del email
-   - Serás redirigido al dashboard
-   - Deberías ver tu organización y evento creados automáticamente
-
-3. **Prueba el link público:**
-   - En el dashboard, copia el link del evento
-   - Ábrelo en una ventana de incógnito
-   - Deberías ver la página pública del evento sin necesidad de login
+**Verifica:** en **Table Editor** deben aparecer `organizations`,
+`organization_members`, `tenants`, `events`, `guests` y `rsvps`.
 
 ---
 
-## 🎉 FUNCIONALIDADES IMPLEMENTADAS
+## Paso 3 — Storage
 
-### Para el usuario autenticado:
-- ✅ Login sin contraseña (magic link)
-- ✅ Creación automática de organización al primer login
-- ✅ Creación automática de evento por defecto
-- ✅ Dashboard con lista de organizaciones
-- ✅ Dashboard con lista de eventos
-- ✅ Botón para copiar link del evento
-- ✅ Botón para ver evento en nueva pestaña
-- ✅ Logout funcional
+El paso 2.3 ya creó el bucket. Confírmalo:
 
-### Para invitados (sin autenticación):
-- ✅ Vista pública del evento por slug
-- ✅ Información completa del evento
-- ✅ Diseño atractivo y responsive
+1. **Storage** → debe existir `event-images` con la etiqueta **Public**.
+2. **Authentication → Policies** → sobre `storage.objects` deben estar las
+   cuatro políticas `event_images_*`.
 
-### Seguridad:
-- ✅ Row Level Security (RLS) en todas las tablas
-- ✅ Middleware protegiendo rutas privadas
-- ✅ Tokens de sesión seguros
-- ✅ Políticas de acceso por rol
+Las imágenes se guardan en `{user_id}/{event_id}/{slot}-{timestamp}.{ext}`, y el
+primer segmento del path es lo que verifican esas políticas.
 
 ---
 
-## 📱 ESTRUCTURA CREADA
+## Paso 4 — Autenticación
 
-```
-✅ /login                    → Página de login con magic link
-✅ /auth/callback            → Procesa autenticación
-✅ /dashboard                → Dashboard privado del usuario
-✅ /events/[slug]            → Vista pública del evento
-✅ /api/organizations        → API para organizaciones
-✅ /api/events               → API para eventos
-✅ /api/events/[slug]        → API pública del evento
+La app usa **email + contraseña** con verificación por correo.
+
+1. **Authentication → URL Configuration**, pon tu **Site URL** y agrega a
+   **Redirect URLs** tanto la de producción como `http://localhost:3000/auth/callback`.
+2. Detalle completo en [SUPABASE_AUTH_CONFIG.md](SUPABASE_AUTH_CONFIG.md).
+
+Si las redirect URLs no están, el registro parece funcionar pero el link del
+correo de verificación no regresa a la app.
+
+---
+
+## Paso 5 — Variables de entorno
+
+```bash
+cp .env.example .env
 ```
 
----
+Llena con los valores del paso 1:
 
-## 🔍 VERIFICA QUE TODO FUNCIONE
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
 
-### Checklist:
-- [ ] SQL ejecutado sin errores
-- [ ] 3 tablas visibles en Table Editor
-- [ ] URLs configuradas en Authentication
-- [ ] Magic link llega al email
-- [ ] Puedes hacer login
-- [ ] Dashboard muestra organización y evento
-- [ ] Link público del evento funciona
+NEXT_PUBLIC_BASE_URL=http://localhost:3000
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_ROOT_DOMAIN=localhost:3000
+```
 
----
-
-## 🐛 SI ALGO NO FUNCIONA
-
-### El magic link no llega:
-1. Revisa spam/correo no deseado
-2. Verifica las URLs de redirección en Supabase
-3. Espera 1-2 minutos (puede tardar)
-
-### Error en el dashboard:
-1. Abre consola del navegador (F12)
-2. Revisa errores
-3. Verifica que el SQL se ejecutó correctamente
-
-### Evento no se crea:
-1. Ve a Supabase → Table Editor
-2. Revisa si hay datos en las tablas
-3. Ve a SQL Editor → Ejecuta: `SELECT * FROM organizations;`
+`.env` está en `.gitignore`. La `service_role` nunca va al navegador ni al
+repositorio.
 
 ---
 
-## 📞 PRÓXIMOS PASOS (OPCIONAL)
+## Paso 6 — Levantar la app
 
-Una vez que confirmes que todo funciona, podemos agregar:
-- Edición de eventos desde el dashboard
-- Múltiples eventos por organización
-- Gestión de invitados
-- Confirmaciones de asistencia
-- Personalización de la página del evento
+```bash
+npm install
+npm run dev
+```
+
+En http://localhost:3000.
 
 ---
 
-**¡Avísame cuando hayas completado los pasos 1 y 2!**
-**Así podemos probar juntos que todo funciona correctamente.**
+## Paso 7 — Probar el circuito completo
+
+1. **Regístrate** en `/register`: nombre, subdominio, email y contraseña (mínimo
+   8 caracteres). El subdominio se valida mientras escribes.
+2. **Verifica** el correo. El link te deja en `/auth/callback`.
+3. **Entra** en `/login` → caes en `/u/<tu-subdominio>/dashboard`.
+4. **Crea un evento**: nombre, fecha y hora, lugar.
+5. **Edita la invitación**: elige plantilla, sube portada y galería, escribe los
+   textos, enciende o apaga las secciones.
+6. **Agrega un invitado** con nombre y número de pases.
+7. **Copia su link** y ábrelo en una ventana privada: debe verse la invitación a
+   su nombre.
+8. **Confirma asistencia** ahí y vuelve al dashboard: el conteo cambia.
+
+Si los ocho pasos pasan, la instalación está completa.
+
+---
+
+## Problemas frecuentes
+
+| Síntoma | Causa probable |
+| --- | --- |
+| "Faltan env vars" en las APIs | El `.env` no tiene `SUPABASE_SERVICE_ROLE_KEY`, o no reiniciaste el dev server |
+| El registro falla al crear el tenant | Falta la función `create_tenant` (paso 2.1) |
+| El correo de verificación no regresa a la app | Faltan las Redirect URLs (paso 4) |
+| El dashboard se ve vacío aunque hay datos | RLS: el usuario no tiene fila en `organization_members` |
+| No puedo subir imágenes | Falta el bucket o sus políticas (paso 3) |
+| La invitación da 404 | El `token` del invitado no existe, o el link se copió incompleto |
+| `/u/<otro>/dashboard` me rebota | Correcto: el middleware verifica `tenants.owner_id` |
+
+Hay un `verify-setup.sh` en la raíz que revisa lo básico, pero es anterior a
+buena parte de esto y no cubre los pasos 2 a 4.

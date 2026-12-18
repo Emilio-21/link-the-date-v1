@@ -1,7 +1,13 @@
 # SQL — Subida de imágenes
 
-Habilita la foto principal + galería de hasta 6 imágenes por evento. Corre este
-SQL una sola vez en **SQL Editor** de Supabase. Es seguro y backwards-compatible.
+Habilita la foto principal y la galería de cada evento. Corre este SQL una sola
+vez en **SQL Editor** de Supabase. Es seguro y backwards-compatible.
+
+Va después de [SQL_SETUP.md](SQL_SETUP.md) y [SQL_TEMPLATES.md](SQL_TEMPLATES.md).
+
+El número de fotos de galería no lo impone la base: lo decide cada plantilla con
+su `gallerySize` en [`lib/templates/index.js`](lib/templates/index.js) — 3 en
+Clásica y Dusk, 10 en Olivos. La columna `gallery_urls` es un array sin tope.
 
 ## 1. Columnas en `events`
 

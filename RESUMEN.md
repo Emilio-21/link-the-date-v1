@@ -1,270 +1,129 @@
-# 🎯 RESUMEN EJECUTIVO - Link The Date
+# Estado del proyecto
 
-## ✅ APLICACIÓN COMPLETADA Y FUNCIONANDO
+Foto de dónde está Link The Date hoy: qué funciona, qué falta y qué hay que
+arreglar. Revisado el 18 de diciembre de 2026.
 
-Tu aplicación **Link The Date** está **100% lista** y funcionando en:
-```
-https://date-invite-3.preview.emergentagent.com
-```
+Para cómo funciona cada cosa, ver [DOCUMENTACION.md](DOCUMENTACION.md).
 
 ---
 
-## 🚀 LO QUE YA FUNCIONA
+## Funcionando
 
-### Frontend ✅
-- ✅ Página de login moderna con formulario de email
-- ✅ Página de callback para procesar autenticación
-- ✅ Dashboard privado con lista de organizaciones y eventos
-- ✅ Página pública de eventos (sin login)
-- ✅ Diseño responsive y atractivo con Tailwind CSS
-- ✅ Componentes de shadcn/ui integrados
+### Anfitrión
 
-### Backend ✅
-- ✅ API unificada en `/api/[[...path]]/route.js`
-- ✅ Endpoints para organizaciones y eventos
-- ✅ Lógica de primer login con creación automática
-- ✅ Autenticación con Supabase
-- ✅ Generación de slugs únicos
+- Registro con subdominio propio, validado en vivo contra los ya tomados
+- Email + contraseña, con verificación por correo y recuperación
+- Dashboard en `/u/<subdominio>/dashboard`, protegido por el middleware
+- Organizaciones y eventos: alta y edición
+- Editor completo de la invitación: textos, lugar, mesas de regalos, datos
+  bancarios, dress code, política de niños, fecha límite de RSVP e idioma
+- Interruptores por sección para mostrar u ocultar bloques
+- Portada y galería de imágenes, con subida directa a Storage
+- Invitados: alta, edición, borrado, pases por invitado y asignación de mesa
+- Buscador de invitados por nombre o por mesa, y agrupación por mesa
+- Conteo de confirmados, rechazados y pendientes, sumando pases
+- Link personal por invitado, copiable con un clic
+- QR por invitado y hojas A4 para imprimir y recortar, en tres tamaños
 
-### Seguridad ✅
-- ✅ Middleware de Next.js protegiendo rutas
-- ✅ Tokens de sesión seguros
-- ✅ Row Level Security (RLS) preparado
-- ✅ Políticas de acceso por rol
+### Invitado
 
----
+- Invitación personal en `/i/<token>/<nombre>`, a su nombre y con sus pases
+- Tres plantillas: Clásica, Dusk y Olivos
+- Cuenta regresiva en hora de pared, igual para todas las zonas horarias
+- Confirmación de asistencia con número de acompañantes
+- Español e inglés según el idioma del evento
 
-## ⚙️ CONFIGURACIÓN PENDIENTE (5 minutos)
+### Diseño
 
-Solo necesitas hacer **2 cosas en Supabase**:
-
-### 1️⃣ Ejecutar SQL (3 minutos)
-```
-📄 Archivo: SQL_SETUP.md
-🎯 Dónde: Supabase → SQL Editor
-```
-
-### 2️⃣ Configurar URLs (2 minutos)
-```
-🎯 Dónde: Supabase → Authentication → URL Configuration
-
-Site URL:
-https://date-invite-3.preview.emergentagent.com
-
-Redirect URLs:
-https://date-invite-3.preview.emergentagent.com/auth/callback
-http://localhost:3000/auth/callback
-```
+- Personalización de textos y tipografía por sección (hoy sólo en Olivos),
+  guardada en la columna JSON `customization`
+- Catálogo de fuentes de Google más tres propias del estudio: Ancora,
+  Tokyo Dreams y Romance Dream
 
 ---
 
-## 📊 FLUJO COMPLETO IMPLEMENTADO
+## Pendiente
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      USUARIO NUEVO                          │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-                    Ingresa email en /login
-                            │
-                            ▼
-                  Supabase envía magic link
-                            │
-                            ▼
-                   Click en link del email
-                            │
-                            ▼
-              /auth/callback procesa autenticación
-                            │
-                            ▼
-               ¿Primer login? → Sí ✓
-                            │
-                            ▼
-            ┌───────────────┴───────────────┐
-            ▼                               ▼
-    Crea organización                Crea evento
-    "Mi Evento"                "Mi Evento Especial"
-            │                               │
-            └───────────────┬───────────────┘
-                            ▼
-                  Agrega usuario como owner
-                            │
-                            ▼
-                  Redirige a /dashboard
-                            │
-                            ▼
-         ┌──────────────────┴──────────────────┐
-         ▼                                     ▼
-    Ve organizaciones                     Ve eventos
-    - Mi Evento                    - Mi Evento Especial
-    - Fecha creación              - Fecha del evento
-                                  - Botón copiar link
-                                  - Botón ver evento
-```
+### Seguridad — lo primero
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    USUARIO RECURRENTE                       │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-                    Ingresa email en /login
-                            │
-                            ▼
-                  Supabase envía magic link
-                            │
-                            ▼
-                   Click en link del email
-                            │
-                            ▼
-              /auth/callback procesa autenticación
-                            │
-                            ▼
-               ¿Primer login? → No ✗
-                            │
-                            ▼
-                  Redirige a /dashboard
-                            │
-                            ▼
-              Ve sus organizaciones y eventos
-```
+**Desplegar la rama `fix/seguridad-next-14.2.35`.** Producción corre
+`next@14.2.3`, que tiene un bypass de middleware explotable (CVE-2025-29927,
+GHSA-f82v-jwr5-mffw, crítico): con la cabecera
+`x-middleware-subrequest: middleware:middleware:middleware:middleware:middleware`
+el middleware no corre y `/u/<tenant-ajeno>/dashboard` sin sesión responde 200.
+No filtra datos, porque el dashboard se alimenta de RLS y de `/api/guests`, que
+verifica la sesión por su cuenta. La rama lo corrige:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    INVITADO (SIN LOGIN)                     │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-              Accede a /events/[slug]
-                            │
-                            ▼
-               API pública devuelve evento
-                            │
-                            ▼
-              Ve información del evento:
-              - Nombre
-              - Fecha
-              - Descripción
-              - Ubicación
-```
+- `next@14.2.35`, el último de la rama 14. Verificado en el build de
+  producción local: el bypass ya redirige a `/login` en todas sus variantes.
+- Fuera `mongodb`, `axios`, `uuid` y `zod`, que no se importaban.
+- Avisos de 5 críticos y 28 altos a 3 y 9. Los críticos que quedan no aplican:
+  dos son del optimizador de imágenes, que está apagado (`/_next/image` responde
+  404), y el otro es de servidores Windows. De los altos, el único que aplica es
+  la familia de DoS en Server Components, que sólo se cierra en Next 15.5. Esa
+  migración es grande: después del 15 de enero.
+
+**Datos bancarios.** Las siete parejas que capturaron cuenta tienen
+`show_bank = true`: la mostraron en su invitación a propósito. Lo que sí pasa es
+que la llave anónima, que va pública en el navegador, permite listar **todos**
+los eventos de una sola petición a la API REST de Supabase, sin pasar por la
+app. Si una pareja apaga `show_bank`, su cuenta sigue siendo pública. Hoy no hay
+ninguna en ese caso.
+
+Tres endpoints usan la llave de servicio, que ignora RLS, sin verificar sesión:
+
+| Endpoint | Qué expone |
+| --- | --- |
+| `GET /api/events/<slug>` | El evento completo a quien tenga el slug. Los slugs son adivinables: `boda-2`, `nuestra-boda` |
+| `POST /api/rsvp` | Confirma por cualquier `guest_id` que exista, sin el token. Los `guest_id` vienen en la respuesta de `/api/invite` |
+| `POST /api/tenants` | Crea un tenant con el `user_id` que venga en el cuerpo |
+
+`/api/guests` ya quedó cerrado: exige sesión y propiedad del evento en sus
+cuatro métodos, vía `lib/auth/guards.js`. Ese es el patrón a repetir.
+
+Además, `next.config.js` abre CORS a `*` y `X-Frame-Options: ALLOWALL` cuando no
+hay `CORS_ORIGINS`, así que la app se puede embeber en cualquier iframe.
+
+### Limpieza
+
+- Tres páginas de evento: `/events/[slug]`, `/u/[tenant]/events/[slug]` (que
+  ignora la plantilla del evento y siempre pinta la Clásica) y la buena,
+  `/i/[token]`
+- `app/guests/` es una página huérfana que desde el cierre de la API sólo
+  muestra una lista vacía
+- `app/page.js` es una pantalla vieja de "crear organización"
+- `package.json` todavía se llama `nextjs-mongo-template` y arrastra
+  `@tanstack/react-table` sin usar
+- La tarjeta de evento del dashboard muestra la hora desfasada a la zona del
+  anfitrión (17:30 se ve como 11:30 en México): `fmtCompact` en
+  `components/dashboard/theme.js` usa `new Date()` en vez de las utilidades de
+  hora de pared. La invitación está bien; sólo afecta al anfitrión
+- `events` tiene los pares `bank_account_holder`/`bank_holder` y
+  `template_id`/`template`; sólo uno de cada se usa
+- `test_result.md` y `tests/` son andamiaje de la plantilla original
+- La página de hojas de QR tiene un error de hidratación en consola, cosmético
+
+### Funcionalidad
+
+- Sin tests automatizados
+- La personalización de textos y fuentes sólo está declarada en Olivos; Clásica
+  y Dusk no tienen slots
+- Las migraciones viven repartidas entre `.md` en la raíz y `.sql` en `db/`, sin
+  historial versionado
+- Un solo rol efectivo: `organization_members.role` existe pero no hay
+  invitación de colaboradores a una organización
 
 ---
 
-## 🎨 PÁGINAS CREADAS
+## Decisiones ya tomadas
 
-| Ruta | Tipo | Descripción |
-|------|------|-------------|
-| `/` | Pública | Redirige a /login o /dashboard |
-| `/login` | Pública | Formulario de magic link |
-| `/auth/callback` | Sistema | Procesa autenticación |
-| `/dashboard` | Privada | Panel de control del usuario |
-| `/events/[slug]` | Pública | Vista del evento para invitados |
+Cosas que parecen raras hasta que se sabe por qué:
 
----
-
-## 🗄️ MODELO DE DATOS
-
-```
-┌─────────────────────┐
-│   auth.users        │ ← Gestionado por Supabase Auth
-│ ─────────────────── │
-│ id (UUID)           │
-│ email               │
-│ created_at          │
-└──────────┬──────────┘
-           │
-           │ 1:N
-           │
-           ▼
-┌─────────────────────┐       1:N      ┌─────────────────────┐
-│  organizations      │ ────────────► │ organization_members │
-│ ─────────────────── │                │ ─────────────────── │
-│ id (UUID)           │                │ id (UUID)           │
-│ name                │                │ org_id (FK)         │
-│ slug (unique)       │                │ user_id (FK)        │
-│ created_by (FK)     │                │ role                │
-│ created_at          │                │ created_at          │
-└──────────┬──────────┘                └─────────────────────┘
-           │
-           │ 1:N
-           │
-           ▼
-┌─────────────────────┐
-│      events         │
-│ ─────────────────── │
-│ id (UUID)           │
-│ org_id (FK)         │
-│ name                │
-│ event_date          │
-│ slug (unique)       │
-│ description         │
-│ location            │
-│ created_at          │
-│ updated_at          │
-└─────────────────────┘
-```
-
----
-
-## 🛡️ SEGURIDAD IMPLEMENTADA
-
-### Row Level Security (RLS)
-```sql
-✅ Users can only view their organizations
-✅ Users can only view events from their organizations
-✅ Public access to events by slug
-✅ Only owners can modify organizations
-✅ Service role can create initial data
-```
-
-### Middleware
-```javascript
-✅ Protected routes: /dashboard/*
-✅ Redirect to login if not authenticated
-✅ Redirect to dashboard if already logged in
-✅ Session validation on each request
-```
-
----
-
-## 📁 ARCHIVOS DE CONFIGURACIÓN
-
-| Archivo | Propósito |
-|---------|-----------|
-| `INSTRUCCIONES.md` | 📋 Guía paso a paso para ti |
-| `SQL_SETUP.md` | 💾 Script SQL para crear tablas |
-| `SUPABASE_AUTH_CONFIG.md` | 🔐 Configuración de autenticación |
-| `README.md` | 📖 Documentación completa del proyecto |
-| `verify-setup.sh` | ✅ Script de verificación |
-
----
-
-## 🎯 PRÓXIMOS PASOS
-
-1. **Lee** `INSTRUCCIONES.md`
-2. **Ejecuta** el SQL en Supabase
-3. **Configura** las URLs de autenticación
-4. **Prueba** la aplicación
-5. **Confirma** que todo funciona
-6. **¡Disfruta!** 🎉
-
----
-
-## 💡 CARACTERÍSTICAS DESTACADAS
-
-- ✨ **Cero configuración de frontend**: Todo listo para usar
-- ⚡ **Inicio rápido**: Primer evento en segundos
-- 🔒 **Seguro por defecto**: RLS + Middleware
-- 🎨 **UI moderna**: Tailwind + shadcn/ui
-- 📱 **Responsive**: Funciona en todos los dispositivos
-- 🚀 **Rápido**: Next.js 14 App Router
-- 🔐 **Sin contraseñas**: Magic link seguro
-
----
-
-## 🎉 ¡ESTÁS A 5 MINUTOS DE USAR LA APP!
-
-Solo ejecuta el SQL y configura las URLs en Supabase.
-
-**Todo lo demás ya está listo y funcionando.** ✨
+- **La hora del evento no se convierte a UTC.** Es "hora de pared": la que
+  escribe el anfitrión es la que ve todo el mundo. Por eso el código nunca pasa
+  el valor por `new Date(iso)`.
+- **La propiedad se verifica por tres caminos** (`organization_members`,
+  `tenants.owner_id`, `organizations.created_by`) porque no todas las
+  organizaciones tienen tenant.
+- **El QR vive sólo en el dashboard.** La invitación del invitado nunca muestra
+  uno. Es una función provisional detrás de `FEATURE_QR`.
